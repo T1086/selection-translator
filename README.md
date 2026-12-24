@@ -22,6 +22,7 @@ The interface is available in **English and Chinese** (Settings → General → 
 - Select text inside the popup with the mouse and it is copied automatically on release (can be turned off).
 - Bookmarks: star a source text from the popup, manage multiple bookmark lists in a window. The feature can be hidden in Settings → General (saved bookmarks are kept).
 - Export bookmarks to CSV (Settings → General), with dictionary meanings for words; the file can be imported into Anki.
+- Screen text recognition: `Shift+Win+Alt+T` opens the Windows text extractor (`Win+Shift+T`, Snipping Tool or PowerToys); drag over the text and it is translated. Turn it off in Settings → General; the keys are `ocr` and `ocr_action` in `config.ini`.
 - Optional translation history (off by default): kept only on your PC, you choose how many entries, searchable and clearable.
 - Optional "Start with Windows" (a shortcut in your Startup folder).
 - Graphical settings window (tray menu → Settings); changes apply immediately.

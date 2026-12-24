@@ -117,7 +117,10 @@ WizBuild() {
 
 WizHotkeyName() {
     global cfg
-    local hk := cfg.Has("trigger_hotkey") ? cfg["trigger_hotkey"] : "^+x"
+    return HotkeyName(cfg.Has("trigger_hotkey") ? cfg["trigger_hotkey"] : "^+x")
+}
+; "+#!t" -> "Alt+Shift+Win+T"
+HotkeyName(hk) {
     local s := ""
     for part in [["^", "Ctrl"], ["!", "Alt"], ["+", "Shift"], ["#", "Win"]]
         if InStr(hk, part[1])

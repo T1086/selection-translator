@@ -98,6 +98,8 @@ flowchart LR
 
 1. 在任意程序里**用鼠标选中一段英文文字**（拖选或双击选词）。
 2. 按触发热键（默认 `Ctrl+Shift+X`，可在设置或 `config.ini` 修改，下文以「触发热键」指代）。
+
+**截图识别翻译**：按 `Shift+Win+Alt+T` 调出 Windows 的文字识别（`Win+Shift+T`，截图工具或 PowerToys），框选屏幕上的文字后自动翻译。可在 设置 → 常规 关闭；按键在 `config.ini` 的 `[Hotkey]`：`ocr` 是本程序的热键，`ocr_action` 是用来调出识别的快捷键。
 3. 弹出对照窗（单词为词典释义，句子为原文 + 译文）。
    **没选中任何文字就按热键** → 改为弹出「输入翻译」窗口（见下节）。
    对照窗上可以：
@@ -327,6 +329,7 @@ InputWin.ahk     输入翻译窗口（空选区按热键弹出）
 Dialogs.ahk      统一风格的确认 / 提示 / 输入窗口（取代系统 MsgBox / InputBox）
 Bookmarks.ahk    书签数据层（bookmarks.json 读写、增删移动、损坏处理）
 BookmarkWin.ahk  书签窗口（托盘「书签…」）
+Ocr.ahk          截图识别翻译（调出系统识别 → 从剪贴板取文字 → 翻译）
 Engines.ahk      引擎调度 + HTTP + DeepL + Microsoft
 HyMT.ahk         Hy-MT2：llama-server 启动/健康检查/空闲卸载/翻译
 Dict.ahk         ECDICT 离线词典查询

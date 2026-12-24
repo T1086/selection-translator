@@ -35,7 +35,7 @@ ShowSettings(*) {
     g.SetFont("s10", "Microsoft YaHei")
     g.MarginX := 16, g.MarginY := 14
     local c := Map()
-    local tab := g.Add("Tab3", "w500 h547", [Tr("settings.tab.general"), Tr("settings.tab.engines"), Tr("settings.tab.dict"), "Hy-MT2", "Microsoft", "DeepL"])
+    local tab := g.Add("Tab3", "w500 h573", [Tr("settings.tab.general"), Tr("settings.tab.engines"), Tr("settings.tab.dict"), "Hy-MT2", "Microsoft", "DeepL"])
 
     ;---------------- General ----------------
     tab.UseTab(1)
@@ -77,6 +77,8 @@ ShowSettings(*) {
     c["hist"].Value := (cfg["save_history"] = "1")
     g.Add("Text", "x+4 yp w90", Tr("settings.history_max"))
     c["histmax"] := g.Add("Edit", "x+4 yp-3 w80 Number Limit6", HistMax())
+    c["ocr"] := g.Add("CheckBox", "x36 y+10 w450", Tr("settings.ocr", HotkeyName(cfg["ocr_hotkey"])))
+    c["ocr"].Value := (cfg["ocr_enabled"] = "1")
     c["auto"] := g.Add("CheckBox", "x36 y+10 w450", Tr("settings.autostart"))
     c["auto"].Value := AutostartEnabled()
     g.Add("Button", "x36 y+14 w180 h30", Tr("settings.export_bookmarks")).OnEvent("Click", (*) => ExportBookmarks(g))
@@ -170,9 +172,9 @@ ShowSettings(*) {
 
     ;---------------- Bottom buttons ----------------
     tab.UseTab()
-    g.Add("Button", "x16 y577 w120 h30", Tr("settings.reset")).OnEvent("Click", (*) => ResetSettings(c))
-    g.Add("Button", "x324 y577 w92 h30 Default", Tr("settings.save")).OnEvent("Click", (*) => SaveSettings(c))
-    g.Add("Button", "x424 y577 w92 h30", Tr("dlg.cancel")).OnEvent("Click", (*) => CloseSettings())
+    g.Add("Button", "x16 y603 w120 h30", Tr("settings.reset")).OnEvent("Click", (*) => ResetSettings(c))
+    g.Add("Button", "x324 y603 w92 h30 Default", Tr("settings.save")).OnEvent("Click", (*) => SaveSettings(c))
+    g.Add("Button", "x424 y603 w92 h30", Tr("dlg.cancel")).OnEvent("Click", (*) => CloseSettings())
     g.OnEvent("Close", (*) => CloseSettings())
     g.OnEvent("Escape", (*) => CloseSettings())
     setGui := g
@@ -299,6 +301,7 @@ SaveSettings(c) {
         ["Behavior", "show_tray_tips", c["tips"].Value ? "1" : "0"],
         ["Behavior", "copy_on_select", c["cos"].Value ? "1" : "0"],
         ["Behavior", "show_bookmarks", c["bm"].Value ? "1" : "0"],
+        ["Behavior", "ocr_enabled", c["ocr"].Value ? "1" : "0"],
         ["Behavior", "save_history", c["hist"].Value ? "1" : "0"],
         ["Behavior", "history_max", Integer(c["histmax"].Value)],
         ["Behavior", "max_chars", maxc],
@@ -323,6 +326,7 @@ SaveSettings(c) {
     if (cfg["show_bookmarks"] != "1")
         CloseBookmarks()
     SetTimer(HistCompact, -100)     ; the limit may have been lowered
+    RegisterHotkey()            ; switches the capture hotkey on or off
     CloseSettings()     ; re-enables g_reg (i.e. the new hotkey)
     if (cfg["hy_mode"] = "startup")
         SetTimer(HyPreload, -100)
@@ -338,6 +342,7 @@ ResetSettings(c) {
     c["tips"].Value := 1
     c["cos"].Value := 1
     c["bm"].Value := 1
+    c["ocr"].Value := 1
     c["histmax"].Value := 500
     c["hist"].Value := 0          ; "start with Windows" is left as it is
     c["tgt"].Value := LangIndex("ZH", false)

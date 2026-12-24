@@ -13,6 +13,7 @@ FileEncoding "UTF-8"
 #Include BookmarkWin.ahk
 #Include History.ahk
 #Include Autostart.ahk
+#Include Ocr.ahk
 #Include ModelWin.ahk
 #Include SpeedTest.ahk
 #Include Wizard.ahk
@@ -66,6 +67,9 @@ LoadConfig() {
     cfg["source_lang"]    := IniValue(ini, "Lang", "source_lang",  "")
     cfg["input_target"]   := IniValue(ini, "Lang", "input_target", "")   ; input window "Translate to": "" = automatic
     cfg["trigger_hotkey"] := IniValue(ini, "Hotkey", "trigger",    "^+x")
+    cfg["ocr_hotkey"]     := IniValue(ini, "Hotkey", "ocr",        "+#!t")
+    cfg["ocr_action"]     := IniValue(ini, "Hotkey", "ocr_action", "#+t")   ; what brings up text recognition
+    cfg["ocr_enabled"]    := IniValue(ini, "Behavior", "ocr_enabled", "1")
     cfg["win_pos"]        := IniValue(ini, "Behavior", "window_position", "cursor")
     cfg["show_copy"]      := IniValue(ini, "Behavior", "show_copy_button", "1")
     cfg["show_tips"]      := IniValue(ini, "Behavior", "show_tray_tips", "1")
@@ -125,6 +129,8 @@ EnsureConfig() {
         "`n"
         "[Hotkey]`n"
         "trigger=^+x`n"
+        "ocr=+#!t`n"
+        "ocr_action=#+t`n"
         "`n"
         "[Behavior]`n"
         "window_position=cursor`n"
@@ -132,6 +138,7 @@ EnsureConfig() {
         "show_tray_tips=1`n"
         "copy_on_select=1`n"
         "show_bookmarks=1`n"
+        "ocr_enabled=1`n"
         "save_history=0`n"
         "history_max=500`n"
         "max_chars=5000`n"
@@ -162,8 +169,20 @@ EnsureConfig() {
 
 ;=========================== Hotkeys ====================================
 g_reg := ""
+g_regOcr := ""
 RegisterHotkey() {
-    global cfg, g_reg
+    global cfg, g_reg, g_regOcr
+    if (g_regOcr != "")
+        try Hotkey(g_regOcr, "Off")
+    g_regOcr := ""
+    if (cfg["ocr_enabled"] = "1") {
+        try {
+            Hotkey(cfg["ocr_hotkey"], OnOcr, "On")
+            g_regOcr := cfg["ocr_hotkey"]
+        } catch as e {
+            Notice(Tr("app.name"), Tr("hotkey.invalid"), cfg["ocr_hotkey"] "`n" e.Message)
+        }
+    }
     if (g_reg != "")
         try Hotkey(g_reg, "OFF")
     try {
@@ -183,6 +202,7 @@ OnTranslate(*) {
         inputEdit.Focus()
         return
     }
+    OcrCancel()                   ; a pending screen capture would otherwise take this copy for its result
     ResolveAnchor(&selX, &selY)   ; Lock the selection anchor first, so it still works if the mouse moves before the request finishes
     local saved := ClipboardAll()
     A_Clipboard := ""
@@ -200,7 +220,12 @@ OnTranslate(*) {
         return
     }
     forceAnchor := false
+    TranslateText(sel)
+}
 
+; Translate text that was picked up from the screen (selected text, or text recognized from a capture)
+TranslateText(sel) {
+    global cfg, lastFg
     if (RegExMatch(sel, "i)^(https?://|[\d.:\-/\s]+$)"))     ; URLs and bare numbers are not worth a popup
         return
 
