@@ -11,6 +11,8 @@ FileEncoding "UTF-8"
 #Include Dialogs.ahk
 #Include Bookmarks.ahk
 #Include BookmarkWin.ahk
+#Include History.ahk
+#Include Autostart.ahk
 #Include ModelWin.ahk
 #Include SpeedTest.ahk
 #Include Wizard.ahk
@@ -68,6 +70,9 @@ LoadConfig() {
     cfg["show_copy"]      := IniValue(ini, "Behavior", "show_copy_button", "1")
     cfg["show_tips"]      := IniValue(ini, "Behavior", "show_tray_tips", "1")
     cfg["copy_on_select"] := IniValue(ini, "Behavior", "copy_on_select", "1")
+    cfg["show_bookmarks"] := IniValue(ini, "Behavior", "show_bookmarks", "1")   ; 0 = no star on the popup, no tray item (saved bookmarks are kept)
+    cfg["save_history"]   := IniValue(ini, "Behavior", "save_history", "0")
+    cfg["history_max"]    := IniValue(ini, "Behavior", "history_max", "500")
     cfg["max_chars"]      := IniValue(ini, "Behavior", "max_chars", "5000")
     cfg["net_timeout"]    := IniValue(ini, "Behavior", "network_timeout", "10000")
     cfg["engine_word"]    := IniValue(ini, "Engine", "word", "ecdict")
@@ -126,6 +131,9 @@ EnsureConfig() {
         "show_copy_button=1`n"
         "show_tray_tips=1`n"
         "copy_on_select=1`n"
+        "show_bookmarks=1`n"
+        "save_history=0`n"
+        "history_max=500`n"
         "max_chars=5000`n"
         "network_timeout=10000`n"
         "`n"
@@ -259,6 +267,8 @@ ShowEngineResult(engine, text, isWord, tok, hint, tgt := "", prev := "") {
     }
     if (tok != TokenNow())
         return
+    if (cfg["save_history"] = "1")
+        try HistAdd(text, ResultText(res), EngineName(engine))
     try {
         if (res["kind"] = "dict")
             ShowDict(text, res["entry"], label)
@@ -267,6 +277,15 @@ ShowEngineResult(engine, text, isWord, tok, hint, tgt := "", prev := "") {
     } catch as e {
         ShowError(Tr("err.show_result", e.Message), label)
     }
+}
+; Plain text of a result, for the history
+ResultText(res) {
+    if (res["kind"] != "dict")
+        return res["text"]
+    local s := ""
+    for ln in res["entry"]["lines"]
+        s .= (s = "" ? "" : "`n") . (ln["tag"] != "" ? ln["tag"] . " " : "") . ln["text"]
+    return s
 }
 TokenNow() {
     global token
@@ -556,7 +575,7 @@ DestroyGui() {
     busy := false
 }
 BuildGui(label := "", star := "") {
-    global popupHwnd, barCtrl, pinCtrl, starCtrl, starSrc, selEdits, selActive, labelCtrl, labelText
+    global popupHwnd, barCtrl, pinCtrl, starCtrl, starSrc, selEdits, selActive, labelCtrl, labelText, cfg
     selEdits := Map(), selActive := 0, labelCtrl := 0, labelText := label
     local g := Gui("+AlwaysOnTop +ToolWindow +Owner -Caption +Border", Tr("popup.title"))
     g.MarginX := 14
@@ -573,7 +592,7 @@ BuildGui(label := "", star := "") {
     }
     ; Favorite star (successful translations only): hollow = not favorited, solid yellow = favorited; right-click to choose the bookmark list
     starCtrl := 0, starSrc := ""
-    if (star != "") {
+    if (star != "" && cfg["show_bookmarks"] = "1") {
         starSrc := star
         starCtrl := g.Add("Text", "x302 y0 w24 h20 Center Background5489C8 cFFFFFF", "☆")
         starCtrl.OnEvent("Click", (*) => StarClick())
@@ -855,6 +874,7 @@ PointInPopup(x, y) {
 global firstRun := !FileExist(ConfigFile()) && EnvGet("SELTR_NO_WIZARD") = ""
 EnsureConfig()
 LoadConfig()          ; Also initializes the UI language from [UI] language
+SetTimer(HistCompact, -3000)  ; tidy the history once, in the background
 ModelsMigrateAndRepoint()   ; engines from older versions get their own llama\<id>\ folder
 BmLoad()
 
@@ -869,11 +889,14 @@ for id in ENGINE_SENTENCE_IDS
 
 ; Build the tray menu (called at startup and once after switching the UI language)
 BuildTrayMenu() {
-    global paused
+    global paused, cfg
     local mnu := A_TrayMenu
     mnu.Delete()
     mnu.Add(Tr("tray.input"), (*) => ShowInputWin())
-    mnu.Add(Tr("tray.bookmarks"), (*) => ShowBookmarks())
+    if (cfg["show_bookmarks"] = "1")
+        mnu.Add(Tr("tray.bookmarks"), (*) => ShowBookmarks())
+    if (cfg["save_history"] = "1" || FileExist(HistPath()))       ; still reachable (to read or clear) after switching it off
+        mnu.Add(Tr("tray.history"), (*) => ShowHistory())
     mnu.Add(Tr("tray.settings"), (*) => ShowSettings())
     mnu.Add(Tr("tray.wizard"), (*) => ShowWizard())
     mnu.Add(Tr("tray.word_engine"), wordMenu)
@@ -933,7 +956,7 @@ HotIf()
 OnMessage(0x8003, (*) => (PopupSelHot() ? CopyPopupHotkey() : 0))   ; WM_APP+3: for automated tests, same as pressing the Ctrl+C above (script-synthesized keys don't trigger hook hotkeys)
 OnMessage(0x8001, (*) => ShowBookmarks())     ; WM_APP+1: for automated tests, opens the bookmark window (tray menu items can't be clicked by a script)
 OnMessage(0x8002, (*) => CheckOutsideNow(0))  ; WM_APP+2: for automated tests, triggers the "is the click outside the popup" check (script-synthesized clicks are not physical presses, so TrackMouse can't see them)
-if (bmLoadNote != "")
+if (bmLoadNote != "" && cfg["show_bookmarks"] = "1")
     SetTimer(() => Notice(Tr("bm.title"), Tr("bm.err.load_heading"), bmLoadNote), -600)
 
 Notify(Tr("notify.started", cfg["trigger_hotkey"]), "", 2)

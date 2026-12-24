@@ -13,7 +13,7 @@ DictDir() {
 DictDat() => DictDir() . "\ecdict.dat"
 DictIdx() => DictDir() . "\ecdict.idx"
 
-DictAvailable() => FileExist(DictDat()) && FileExist(DictIdx())
+DictAvailable() => FileExist(DictDat()) != "" && FileExist(DictIdx()) != ""      ; always 1 or 0
 
 DictCount() {
     try

@@ -8,6 +8,7 @@
 global setGui := 0
 global setHyStat := 0       ; status text on the Hy-MT2 tab (refreshed after a model download)
 global setHyEng := 0, setHyMod := 0, setHyDev := 0, setHyDevRow := []   ; engine / model in use, shown on the same tab
+global setDictStat := 0, setWordDdl := 0   ; refreshed after a dictionary download or deletion
 
 ; [code, key in the language file]: the display name follows the current UI language
 global SET_LANGS := [
@@ -21,7 +22,7 @@ global SET_HY_MODES := [["idle", "settings.hy.mode_idle"],
 SetUiLangItems() => [["auto", Tr("settings.ui_lang_auto")], ["zh", "简体中文"], ["en", "English"]]
 
 ShowSettings(*) {
-    global setGui, setHyStat, setHyEng, setHyMod, setHyDev, setHyDevRow, cfg, g_reg, ENGINE_WORD_IDS, ENGINE_SENTENCE_IDS, ECDICT_FALLBACK_IDS, SET_HY_MODES
+    global setGui, setHyStat, setHyEng, setHyMod, setHyDev, setHyDevRow, setDictStat, setWordDdl, cfg, g_reg, ENGINE_WORD_IDS, ENGINE_SENTENCE_IDS, ECDICT_FALLBACK_IDS, SET_HY_MODES
     if (setGui != 0) {
         setGui.Show()
         return
@@ -34,7 +35,7 @@ ShowSettings(*) {
     g.SetFont("s10", "Microsoft YaHei")
     g.MarginX := 16, g.MarginY := 14
     local c := Map()
-    local tab := g.Add("Tab3", "w500 h445", [Tr("settings.tab.general"), Tr("settings.tab.engines"), Tr("settings.tab.dict"), "Hy-MT2", "Microsoft", "DeepL"])
+    local tab := g.Add("Tab3", "w500 h547", [Tr("settings.tab.general"), Tr("settings.tab.engines"), Tr("settings.tab.dict"), "Hy-MT2", "Microsoft", "DeepL"])
 
     ;---------------- General ----------------
     tab.UseTab(1)
@@ -70,12 +71,23 @@ ShowSettings(*) {
     c["tips"].Value := (cfg["show_tips"] = "1")
     c["cos"] := g.Add("CheckBox", "x36 y+10 w450", Tr("settings.copy_on_select"))
     c["cos"].Value := (cfg["copy_on_select"] = "1")
+    c["bm"] := g.Add("CheckBox", "x36 y+10 w450", Tr("settings.show_bookmarks"))
+    c["bm"].Value := (cfg["show_bookmarks"] = "1")
+    c["hist"] := g.Add("CheckBox", "x36 y+10 w270", Tr("settings.save_history"))
+    c["hist"].Value := (cfg["save_history"] = "1")
+    g.Add("Text", "x+4 yp w90", Tr("settings.history_max"))
+    c["histmax"] := g.Add("Edit", "x+4 yp-3 w80 Number Limit6", HistMax())
+    c["auto"] := g.Add("CheckBox", "x36 y+10 w450", Tr("settings.autostart"))
+    c["auto"].Value := AutostartEnabled()
+    g.Add("Button", "x36 y+14 w180 h30", Tr("settings.export_bookmarks")).OnEvent("Click", (*) => ExportBookmarks(g))
+    g.Add("Button", "x+10 yp w180 h30", Tr("settings.view_history")).OnEvent("Click", (*) => ShowHistory())
 
     ;---------------- Engine ----------------
     tab.UseTab(2)
     g.Add("Text", "x36 y60 w120", Tr("settings.word_engine"))
     c["ew"] := g.Add("DropDownList", "x160 yp-3 w200", EngineNames(ENGINE_WORD_IDS))
     c["ew"].Value := IndexOf(ENGINE_WORD_IDS, cfg["engine_word"])
+    setWordDdl := c["ew"]
     g.Add("Text", "x36 y+16 w120", Tr("settings.sentence_engine"))
     c["es"] := g.Add("DropDownList", "x160 yp-3 w200", EngineNames(ENGINE_SENTENCE_IDS))
     c["es"].Value := IndexOf(ENGINE_SENTENCE_IDS, cfg["engine_sentence"])
@@ -96,10 +108,9 @@ ShowSettings(*) {
     c["max"] := g.Add("Edit", "x160 yp-3 w70 Number")
     g.Add("UpDown", "Range0-50", IsInteger(cfg["dict_max"]) ? Integer(cfg["dict_max"]) : 0)
     SetHint(g, "x+8 yp+4", Tr("settings.dict.max_hint"))
-    SetHint(g, "x36 y+22 w440", Tr("settings.dict.note") . "`n"
-        . (DictAvailable()
-            ? Tr("settings.dict.ready", FormatThousands(DictCount()))
-            : Tr("settings.dict.missing")))
+    SetHint(g, "x36 y+22 w440", Tr("settings.dict.note"))
+    setDictStat := g.Add("Text", "x36 y+14 w440", DictStatusText())
+    g.Add("Button", "x36 y+10 w180 h30", Tr("settings.dict.manage_btn")).OnEvent("Click", (*) => ShowDictWin())
 
     ;---------------- Hy-MT2 ----------------
     tab.UseTab(4)
@@ -159,9 +170,9 @@ ShowSettings(*) {
 
     ;---------------- Bottom buttons ----------------
     tab.UseTab()
-    g.Add("Button", "x16 y475 w120 h30", Tr("settings.reset")).OnEvent("Click", (*) => ResetSettings(c))
-    g.Add("Button", "x324 y475 w92 h30 Default", Tr("settings.save")).OnEvent("Click", (*) => SaveSettings(c))
-    g.Add("Button", "x424 y475 w92 h30", Tr("dlg.cancel")).OnEvent("Click", (*) => CloseSettings())
+    g.Add("Button", "x16 y577 w120 h30", Tr("settings.reset")).OnEvent("Click", (*) => ResetSettings(c))
+    g.Add("Button", "x324 y577 w92 h30 Default", Tr("settings.save")).OnEvent("Click", (*) => SaveSettings(c))
+    g.Add("Button", "x424 y577 w92 h30", Tr("dlg.cancel")).OnEvent("Click", (*) => CloseSettings())
     g.OnEvent("Close", (*) => CloseSettings())
     g.OnEvent("Escape", (*) => CloseSettings())
     setGui := g
@@ -203,9 +214,15 @@ SettingsShowDeviceRow() {
         try ctl.Visible := (EngineInUse() = "vulkan")
 }
 
-; Called by the model window after it installed something
+DictStatusText() => DictAvailable() ? Tr("settings.dict.ready", FormatThousands(DictCount())) : Tr("settings.dict.missing")
+
+; Called by the manager windows after they installed, chose or deleted something
 SettingsRefreshHy() {
-    global setGui, setHyStat, setHyEng, setHyMod, setHyDev
+    global setGui, setHyStat, setHyEng, setHyMod, setHyDev, setDictStat, setWordDdl, cfg, ENGINE_WORD_IDS
+    if (setGui != 0 && setDictStat != 0) {
+        try setDictStat.Value := DictStatusText()
+        try setWordDdl.Value := IndexOf(ENGINE_WORD_IDS, cfg["engine_word"])   ; so that Save does not write back the old choice
+    }
     if (setGui != 0 && setHyStat != 0) {
         try setHyStat.Value := HyStatusText()
         try setHyEng.Value := HyEngineText()
@@ -227,11 +244,12 @@ HyLoadNow(c) {
 }
 
 CloseSettings() {
-    global setGui, g_reg, setHyStat, setHyEng, setHyMod, setHyDev, setHyDevRow
+    global setGui, g_reg, setHyStat, setHyEng, setHyMod, setHyDev, setHyDevRow, setDictStat, setWordDdl
     if (setGui != 0) {
         try setGui.Destroy()
         setGui := 0
         setHyStat := 0, setHyEng := 0, setHyMod := 0, setHyDev := 0, setHyDevRow := []
+        setDictStat := 0, setWordDdl := 0
     }
     if (g_reg != "")
         try Hotkey(g_reg, "On")
@@ -250,6 +268,10 @@ SaveSettings(c) {
     local maxc := c["maxc"].Value, tmo := c["tmo"].Value
     if (!IsInteger(maxc) || maxc < 100 || !IsInteger(tmo) || tmo < 1000) {
         MsgBox(Tr("settings.err.limits"), Tr("settings.msg_title"), 0x30)
+        return
+    }
+    if (!IsInteger(c["histmax"].Value) || c["histmax"].Value < 1) {
+        MsgBox(Tr("settings.err.history_max"), Tr("settings.msg_title"), 0x30)
         return
     }
     ; Register the new hotkey first; if that fails, keep the old hotkey and do not save
@@ -276,6 +298,9 @@ SaveSettings(c) {
         ["Behavior", "show_copy_button", c["copy"].Value ? "1" : "0"],
         ["Behavior", "show_tray_tips", c["tips"].Value ? "1" : "0"],
         ["Behavior", "copy_on_select", c["cos"].Value ? "1" : "0"],
+        ["Behavior", "show_bookmarks", c["bm"].Value ? "1" : "0"],
+        ["Behavior", "save_history", c["hist"].Value ? "1" : "0"],
+        ["Behavior", "history_max", Integer(c["histmax"].Value)],
         ["Behavior", "max_chars", maxc],
         ["Behavior", "network_timeout", tmo],
         ["Engine", "word", ENGINE_WORD_IDS[c["ew"].Value]],
@@ -288,8 +313,16 @@ SaveSettings(c) {
         ["Dict", "show_forms", c["forms"].Value ? "1" : "0"],
         ["Dict", "show_domain", c["domain"].Value ? "1" : "0"],
         ["Dict", "max_senses", IsInteger(c["max"].Value) ? c["max"].Value : "0"]])
+    if (c["auto"].Value != AutostartEnabled()) {
+        try AutostartSet(c["auto"].Value)
+        catch as e
+            MsgBox(Tr("settings.err.autostart", e.Message), Tr("settings.msg_title"), 0x30)
+    }
     LoadConfig()                ; also switch the UI language per the new [UI] language value
     BuildTrayMenu()             ; refresh the tray menu text for the new language
+    if (cfg["show_bookmarks"] != "1")
+        CloseBookmarks()
+    SetTimer(HistCompact, -100)     ; the limit may have been lowered
     CloseSettings()     ; re-enables g_reg (i.e. the new hotkey)
     if (cfg["hy_mode"] = "startup")
         SetTimer(HyPreload, -100)
@@ -304,6 +337,9 @@ ResetSettings(c) {
     c["copy"].Value := 1
     c["tips"].Value := 1
     c["cos"].Value := 1
+    c["bm"].Value := 1
+    c["histmax"].Value := 500
+    c["hist"].Value := 0          ; "start with Windows" is left as it is
     c["tgt"].Value := LangIndex("ZH", false)
     c["src"].Value := LangIndex("", true)
     c["maxc"].Value := 5000
@@ -316,6 +352,21 @@ ResetSettings(c) {
     c["hymode"].Value := 1
     c["hyidle"].Value := 10
     c["api"].Value := 1
+}
+
+ExportBookmarks(owner) {
+    owner.Opt("+OwnDialogs")          ; so that the file dialog is not hidden behind this always-on-top window
+    local path := FileSelect("S16", A_MyDocuments . "\bookmarks.csv", Tr("settings.export_bookmarks"), "CSV (*.csv)")
+    if (path = "")
+        return
+    if !RegExMatch(path, "i)\.csv$")
+        path .= ".csv"
+    try {
+        local n := BmExportCsv(path)
+        MsgBox(Tr("settings.export_done", n, path), Tr("settings.msg_title"), "Iconi Owner" . owner.Hwnd)
+    } catch as e {
+        MsgBox(Tr("settings.export_failed", e.Message), Tr("settings.msg_title"), "Icon! Owner" . owner.Hwnd)
+    }
 }
 
 OpenSecret(file := "secret.txt") {

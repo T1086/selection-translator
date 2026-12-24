@@ -14,9 +14,10 @@
 global wizGui := 0, wizPage := 1, wizCtl := Map()
 global wizChoice := "local"        ; "local" | "online" | "none"
 global wizOnline := "deepl"        ; "deepl" | "microsoft"
+global wizDict := false            ; also download the offline dictionary
 
 ShowWizard(*) {
-    global wizGui, wizPage, wizChoice, wizOnline
+    global wizGui, wizPage, wizChoice, wizOnline, wizDict
     if (wizGui != 0) {
         wizGui.Show()
         return
@@ -24,12 +25,13 @@ ShowWizard(*) {
     wizPage := 1
     wizChoice := "local"
     wizOnline := "deepl"
+    wizDict := ""                  ; decided on page 2, from the language chosen on page 1
     WizBuild()
 }
 
 ; (Re)build the window for the current page
 WizBuild() {
-    global wizGui, wizPage, wizCtl, wizChoice, wizOnline, cfg, I18N_LANG
+    global wizGui, wizPage, wizCtl, wizChoice, wizOnline, wizDict, cfg, I18N_LANG
     local pos := ""
     if (wizGui != 0) {
         local x := 0, y := 0
@@ -74,6 +76,13 @@ WizBuild() {
             wizCtl["onlinepick"] := g.Add("DropDownList", "x+0 yp-4 w260", ["DeepL", "Microsoft (" . Tr("wiz.experimental") . ")"])
             wizCtl["onlinepick"].Value := (wizOnline = "microsoft") ? 2 : 1
             wizCtl["onlinepick"].Enabled := (wizChoice = "online")
+            if !DictAvailable() {
+                if (wizDict == "")
+                    wizDict := (I18N_LANG = "zh")     ; the dictionary is English -> Chinese
+                wizCtl["dict"] := g.Add("CheckBox", "x40 y+14 w450 h36", Tr("wiz.sent.dict", FormatBytes(MfRuntimeBytes(MfDict("ecdict")))))
+                wizCtl["dict"].Value := wizDict
+                wizCtl["dict"].OnEvent("Click", (*) => WizSyncChoice())
+            }
             for id in ["local", "online", "none"]
                 wizCtl[id].OnEvent("Click", (*) => WizSyncChoice())
         case 3:
@@ -98,7 +107,7 @@ WizBuild() {
         wizCtl["settings"].OnEvent("Click", (*) => WizFinish(true))
     }
     wizCtl["next"] := g.Add("Button", "x376 " . (wizPage > 1 ? "yp" : btnY) . " w120 h32 Default",
-        last ? Tr("wiz.finish") : (wizPage = 1 ? "Next  /  下一步" : (wizPage = 2 && wizChoice = "local" ? Tr("wiz.next_download") : Tr("wiz.next"))))
+        last ? Tr("wiz.finish") : (wizPage = 1 ? "Next  /  下一步" : (wizPage = 2 && WizNeedsDownload() ? Tr("wiz.next_download") : Tr("wiz.next"))))
     wizCtl["next"].OnEvent("Click", (*) => WizGo(1))
     g.OnEvent("Close", (*) => WizFinish(false))
     g.OnEvent("Escape", (*) => WizFinish(false))
@@ -128,35 +137,43 @@ WizLocalNote() {
     return Tr("wiz.sent.local_note_plain")
 }
 
+; Whether "Next" on page 2 opens a download window
+WizNeedsDownload() {
+    global wizChoice, wizDict
+    return wizChoice = "local" || (!DictAvailable() && wizDict = true)
+}
+
 ; Keep the choice variables in step with the radio buttons (the window is rebuilt when paging)
 WizSyncChoice() {
-    global wizCtl, wizChoice
+    global wizCtl, wizChoice, wizDict
+    if wizCtl.Has("dict")
+        wizDict := wizCtl["dict"].Value
     for id in ["local", "online", "none"]
         if (wizCtl.Has(id) && wizCtl[id].Value)
             wizChoice := id
     if wizCtl.Has("onlinepick")
         wizCtl["onlinepick"].Enabled := (wizChoice = "online")
     if wizCtl.Has("next")
-        wizCtl["next"].Text := (wizChoice = "local") ? Tr("wiz.next_download") : Tr("wiz.next")
+        wizCtl["next"].Text := WizNeedsDownload() ? Tr("wiz.next_download") : Tr("wiz.next")
 }
 
 WizDoneText() {
     global wizChoice, wizOnline
-    local s := Tr("wiz.done.words") . "`n`n"
+    local s := Tr(DictAvailable() ? "wiz.done.words" : wizChoice = "none" ? "wiz.done.words_none" : "wiz.done.words_engine") . "`n`n"
     switch wizChoice {
         case "local":
             s .= FileExist(HyServerPath()) && FileExist(HyModelPath()) ? Tr("wiz.done.local_ready") : Tr("wiz.done.local_later")
         case "online":
             s .= Tr("wiz.done.online", wizOnline = "microsoft" ? "Microsoft" : "DeepL")
         default:
-            s .= Tr("wiz.done.none")
+            s .= Tr(DictAvailable() ? "wiz.done.none" : "wiz.done.nothing")
     }
     return s . "`n`n" . Tr("wiz.done.tray")
 }
 
 ; dir = +1 next, -1 back
 WizGo(dir) {
-    global wizPage, wizCtl, wizChoice, wizOnline, wizGui
+    global wizPage, wizCtl, wizChoice, wizOnline, wizDict, wizGui
     if (dir < 0) {
         wizPage := Max(1, wizPage - 1)
         WizBuild()
@@ -177,10 +194,20 @@ WizGo(dir) {
             } else if (wizChoice = "local") {
                 try IniWriteMany(ConfigFile(), [["Engine", "sentence", "hy"]])
             }
-            if (wizChoice = "local") {
-                ; open the model window on top; come back to the last page when it closes
+            ; Without the dictionary, words go to the same engine as sentences
+            if !DictAvailable() {
+                local word := (wizDict = true || wizChoice = "none") ? "ecdict" : (wizChoice = "online" ? wizOnline : "hy")
+                try IniWriteMany(ConfigFile(), [["Engine", "word", word]])
+            }
+            LoadConfig()
+            UpdateEngineMenus()
+            if WizNeedsDownload() {
+                ; open the download window(s) on top; come back to the last page when they close
                 wizGui.Opt("+Disabled")
-                ShowEngineWin(Map("wizard", true, "onClose", WizEngineClosed))
+                if (wizChoice = "local")
+                    ShowEngineWin(Map("wizard", true, "onClose", WizEngineClosed))
+                else
+                    WizModelClosed()
                 return
             }
         case 4:
@@ -196,7 +223,29 @@ WizEngineClosed() {
     ShowModelWin(Map("wizard", true, "onClose", WizModelClosed))
 }
 
+; Then the dictionary, if it was asked for
 WizModelClosed() {
+    global wizGui, wizDict
+    if (wizGui = 0)
+        return
+    if (wizDict = true && !DictAvailable())
+        ShowDictWin(Map("wizard", true, "onClose", WizDictClosed))
+    else
+        WizDownloadsDone()
+}
+
+WizDictClosed() {
+    global wizChoice, wizOnline
+    ; Closed without downloading it: words go to the sentence engine instead
+    if (!DictAvailable() && wizChoice != "none") {
+        try IniWriteMany(ConfigFile(), [["Engine", "word", wizChoice = "online" ? wizOnline : "hy"]])
+        LoadConfig()
+        UpdateEngineMenus()
+    }
+    WizDownloadsDone()
+}
+
+WizDownloadsDone() {
     global wizGui, wizPage
     if (wizGui = 0)
         return

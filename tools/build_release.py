@@ -3,7 +3,8 @@
     python tools/build_release.py [version]        (default version: 0.1.0)
 
 Needs build/ahk2exe/Ahk2Exe.exe (https://github.com/AutoHotkey/Ahk2Exe/releases) and an installed
-AutoHotkey v2. Files are taken from an explicit list, so personal files (config.ini, secret*.txt,
+AutoHotkey v2. The dictionary is not in the zip: it is a separate download (tools/pack_dict.py).
+Files are taken from an explicit list, so personal files (config.ini, secret*.txt,
 bookmarks.json) and the engines and models can never end up in the zip.
 """
 import hashlib
@@ -30,8 +31,6 @@ FILES = [
     'config.example.ini',
     'lang/zh.ini',
     'lang/en.ini',
-    'dict/ecdict.dat',
-    'dict/ecdict.idx',
     'LICENSES/ECDICT-MIT.txt',
     'LICENSES/Hy-MT2-Apache-2.0.txt',
     'LICENSES/LLVM-OpenMP.txt',
@@ -55,6 +54,7 @@ def main():
     if missing:
         fail('missing files: ' + ', '.join(missing))
     subprocess.run([sys.executable, str(ROOT / 'tools' / 'check_i18n.py')], check=True)
+    subprocess.run([sys.executable, str(ROOT / 'tools' / 'pack_dict.py')], check=True)
 
     folder = DIST / NAME
     if folder.exists():
@@ -86,7 +86,7 @@ def main():
     for f in ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'LICENSES/Hy-MT2-Apache-2.0.txt', EXE]:
         if f'{NAME}/{f}' not in names:
             fail(f'{f} is not in the zip')
-    bad = [n for n in names if any(x in n.lower() for x in ('secret', 'bookmarks.json', 'config.ini', '.gguf', 'llama-server'))
+    bad = [n for n in names if any(x in n.lower() for x in ('secret', 'bookmarks.json', 'history.json', 'config.ini', '.gguf', 'llama-server'))
            and not n.endswith('config.example.ini')]
     if bad:
         fail('personal or third-party files in the zip: ' + ', '.join(bad))

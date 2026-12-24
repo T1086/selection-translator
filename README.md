@@ -20,7 +20,10 @@ The interface is available in **English and Chinese** (Settings → General → 
 - Popup stays on top, **never takes focus**; click anywhere outside to dismiss it, and that click still reaches the app underneath.
 - Draggable title bar, 📌 pin (stay open when clicking outside), ✕ close, one-click copy.
 - Select text inside the popup with the mouse and it is copied automatically on release (can be turned off).
-- Bookmarks: star a source text from the popup, manage multiple bookmark lists in a window.
+- Bookmarks: star a source text from the popup, manage multiple bookmark lists in a window. The feature can be hidden in Settings → General (saved bookmarks are kept).
+- Export bookmarks to CSV (Settings → General), with dictionary meanings for words; the file can be imported into Anki.
+- Optional translation history (off by default): kept only on your PC, you choose how many entries, searchable and clearable.
+- Optional "Start with Windows" (a shortcut in your Startup folder).
 - Graphical settings window (tray menu → Settings); changes apply immediately.
 - Precise error messages in the popup (missing model, invalid key, region mismatch, quota used up) instead of silent failures.
 - **Translation direction** follows Settings: text goes to the target language; text already in the target language goes to the source language if one is set, otherwise to English (to Chinese when the target is English). The language is guessed from the script, plus a small word list for English / French / German / Spanish; kanji-only Japanese is read as Chinese, and a short Latin-script phrase cannot be told apart, so set the source language if the direction is wrong. Pure numbers and URLs are ignored; very long text is truncated (default 5000 characters).
@@ -56,7 +59,7 @@ Only the online engines send text over the network, and only when you choose the
 
 | Engine | Used for | Result | Requires | Notes |
 |---|---|---|---|---|
-| **ECDICT** | words (default) | senses + part of speech + phonetics + forms | `dict\` folder (included in the release zip; build it yourself when running from source) | Offline, <1 ms, words and phrases only |
+| **ECDICT** | words (default) | senses + part of speech + phonetics + forms | the dictionary, an optional download (setup guide, or Settings → Dictionary) | Offline, <1 ms, words and phrases only |
 | **Hy-MT2** | sentences (default), words | one translation | llama.cpp runtime and a GGUF model that you download yourself (see below) | Runs locally, ~2 s cold start |
 | **Microsoft Translator** *(experimental)* | words, sentences | words: senses + part of speech; sentences: translation | Azure Translator key + region | Online, free tier 2M characters/month |
 | **DeepL** | words, sentences | one translation | DeepL API key | Online, free tier 500k characters/month, with regional and sign-up limits (see below) |
@@ -86,7 +89,7 @@ A tray icon and a balloon tip appear at the bottom right. A default `config.ini`
 1. For online engines: tray → **Settings → Microsoft / DeepL**, click the key-edit button and paste your key. Keys are stored in plain text files next to the program (`secret.txt`, `secret_microsoft.txt`) and are never shown in the UI. Do not share those files.
 2. For the local model: follow [Local model setup](#local-model-setup-hy-mt2).
 
-Without a local model, switch the sentence engine to Microsoft or DeepL in the settings. The default word engine, ECDICT, needs nothing.
+Without a local model, switch the sentence engine to Microsoft or DeepL in the settings. The default word engine, ECDICT, only needs the dictionary download.
 
 ## Usage
 
@@ -163,10 +166,16 @@ Most options are in the Settings window. For hand-editing, see the commented [`c
 | `[Hy]` | `load_mode` | `idle` (load on demand, unload when idle), `startup`, or `first` (keep loaded after first use). |
 | `[Hy]` | `server` / `model` / `port` / `gpu_layers` | llama-server path, model path, local port (default 18080), GPU layers (`99` = all, `0` = CPU). |
 | `[Behavior]` | `copy_on_select`, `max_chars`, `network_timeout` | Auto-copy on selection, truncation limit, online request timeout (ms). |
+| `[Behavior]` | `show_bookmarks` | `1` (default) shows the star and the tray item; `0` hides them. |
+| `[Behavior]` | `save_history`, `history_max` | `1` saves translations to `history.jsonl` (default `0`), keeping the latest `history_max` (default 500). |
 
-## Build the offline dictionary
+## Offline dictionary
 
-The dictionary comes from [ECDICT](https://github.com/skywind3000/ECDICT) (MIT). The release zip includes the converted files. To regenerate them (needs Python 3):
+The dictionary is **not in the release zip**. The setup guide offers to download it (about 18 MB, unpacks to about 53 MB), and Settings → Dictionary → **Manage dictionary…** can download or delete it at any time. Without it, single words go to another engine.
+
+### Build it yourself
+
+The dictionary comes from [ECDICT](https://github.com/skywind3000/ECDICT) (MIT). To generate the files yourself (needs Python 3):
 
 ```bash
 python tools/build_dict.py path/to/ecdict.csv
@@ -181,7 +190,7 @@ This produces `dict\ecdict.dat` and `dict\ecdict.idx`. Lookups use binary search
 - Chinese→English gives a single translation (ECDICT has no Chinese index).
 - The Microsoft engine is experimental (see above).
 - The local model has been verified on an NVIDIA GPU (CUDA and Vulkan), an Intel integrated GPU (Vulkan) and the CPU; AMD GPUs have not been tested.
-- Bookmarks store source text only; no import/export.
+- Bookmarks store source text only; they can be exported to CSV, but not imported.
 - Only selectable text can be translated (not text inside images).
 - The ECDICT data stops around 2017, so very new words may be missing.
 
@@ -191,7 +200,7 @@ This project is released under the [MIT License](LICENSE). Third-party component
 
 | Component | License | How you get it |
 |---|---|---|
-| ECDICT dictionary (converted `dict\`) | MIT | included in the release zip |
+| ECDICT dictionary (converted `dict\`) | MIT | downloaded on demand from this project's GitHub release |
 | Hy-MT2-1.8B (Tencent) | Apache-2.0 | downloaded by you from Hugging Face; not distributed here |
 | llama.cpp (and CUDA runtime) | MIT; CUDA runtime under the NVIDIA CUDA EULA | downloaded by you from llama.cpp's official releases; not distributed here |
 | AutoHotkey v2 | GPLv2 | install it yourself to run from source; the compiled release embeds its runtime, which is why this project's source is public |

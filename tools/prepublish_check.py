@@ -10,7 +10,7 @@ import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FORBIDDEN = re.compile(r'(^|/)(config\.ini|secret[^/]*\.txt|bookmarks\.json[^/]*|TODO\.md|e2e\.ahk|SelfCheck[^/]*|[^/]*\.log|[^/]*\.gguf|[^/]*\.exe)$|^(llama|models|downloads|build|dist)/')
+FORBIDDEN = re.compile(r'(^|/)(config\.ini|secret[^/]*\.txt|bookmarks\.json[^/]*|history\.json[^/]*|TODO\.md|e2e\.ahk|SelfCheck[^/]*|[^/]*\.log|[^/]*\.gguf|[^/]*\.exe)$|^(llama|models|downloads|build|dist)/')
 PERSONAL = [r'C:\\Users\\', r'Documents_1']
 REQUIRED = ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'README.md', 'README.zh-CN.md', 'manifest.json', 'config.example.ini',
             'LICENSES/ECDICT-MIT.txt', 'LICENSES/Hy-MT2-Apache-2.0.txt', 'LICENSES/LLVM-OpenMP.txt', 'LICENSES/llama.cpp-MIT.txt']
@@ -94,7 +94,7 @@ def main():
     if name.lower() in ('', 'user'):
         warns.append(f'git user.name is "{name}"; set the name to publish under before the first public commit')
 
-    zips = sorted((ROOT / 'dist').glob('*.zip'))
+    zips = sorted((ROOT / 'dist').glob('SelectionTranslator-*.zip'))
     if not zips:
         warns.append('no release zip in dist/; run tools/build_release.py')
     else:

@@ -1,6 +1,7 @@
 #Include %A_LineFile%\..\I18n.ahk
 #Include %A_LineFile%\..\Json.ahk
 #Include %A_LineFile%\..\Download.ahk
+#Include %A_LineFile%\..\Dict.ahk
 ;=====================================================================
 ; Models.ahk - the optional local translation model: what can be installed (manifest.json),
 ; what the hardware suggests, what is installed already, and how to install it.
@@ -10,6 +11,7 @@
 ;   llama\<id>\          one folder per downloaded llama.cpp runtime (cuda12, vulkan, cpu)
 ;   llama\               an engine placed here by hand is listed as "legacy"
 ;   models\              GGUF model files
+;   dict\                the offline dictionary (optional download)
 ;   downloads\           archives while they are being downloaded / verified (removed afterwards)
 ;=====================================================================
 
@@ -48,6 +50,14 @@ MfModel(id) {
     for m in MfModels()
         if (m["id"] = id)
             return m
+    return 0
+}
+
+MfDicts() => ManifestLoad().Has("dictionaries") ? ManifestLoad()["dictionaries"] : []
+MfDict(id) {
+    for d in MfDicts()
+        if (d["id"] = id)
+            return d
     return 0
 }
 
@@ -231,6 +241,42 @@ ModelsStepsBytes(steps) {
     for s in steps
         n += s["size"]
     return n
+}
+
+; The dictionary archive is unpacked into dict_new first, so that a cancelled download never leaves half a dictionary in dict\
+DictSteps(id) {
+    local steps := [], d := MfDict(id)
+    if !d
+        return steps
+    for f in d["files"]
+        steps.Push(Map("name", f["name"], "url", f["url"], "size", f["size"], "sha256", f["sha256"],
+            "dest", ModelsPath("downloads\" . f["name"]), "extractTo", ModelsPath("dict_new"),
+            "provides", d["provides"]))
+    return steps
+}
+
+DictFinish() {
+    local newDir := ModelsPath("dict_new")
+    if !DirExist(newDir)
+        return
+    DirCreate(DictDir())
+    loop files newDir . "\*"
+        FileMove(A_LoopFileFullPath, DictDir() . "\" . A_LoopFileName, 1)
+    DirDelete(newDir, 1)
+}
+
+DictCleanup() {
+    try DirDelete(ModelsPath("dict_new"), 1)
+}
+
+; Removes the two dictionary files only; anything else in dict\ stays
+DeleteDict() {
+    FileDelete(DictDat())
+    FileDelete(DictIdx())
+}
+
+UseDict() {
+    IniWriteMany(ConfigFile(), [["Engine", "word", "ecdict"]])
 }
 
 ; Free space in bytes on the drive that holds the program

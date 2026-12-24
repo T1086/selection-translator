@@ -57,6 +57,22 @@
       ]
     }
   ],
+  "dictionaries": [
+    {
+      "id": "ecdict",
+      "provides": "ecdict.dat",
+      "license": "MIT",
+      "license_url": "https://github.com/skywind3000/ECDICT/blob/master/LICENSE",
+      "files": [
+        {
+          "name": "ecdict-v1.zip",
+          "url": "https://github.com/T1086/selection-translator/releases/download/dict-v1/ecdict-v1.zip",
+          "size": 19353789,
+          "sha256": "bafed57da2e5f1a7ca8ca982e9242ca6325adbad28f4f373589835a55c51e9fe"
+        }
+      ]
+    }
+  ],
   "model_license": {
     "name": "Apache-2.0",
     "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/blob/main/LICENSE.txt"

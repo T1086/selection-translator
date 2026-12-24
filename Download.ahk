@@ -350,7 +350,7 @@ class DlJob {
                 if s.Has("extractTo") && s["extractTo"] != "" {
                     local dir := s["extractTo"]
                     try DirCreate(dir)
-                    this.proc := DlSpawn('"tar.exe" -xf "' . s["dest"] . '" -C "' . dir . '" 2> "' . this.errFile . '"')
+                    this.proc := DlSpawn('"' . A_WinDir . '\System32\tar.exe" -xf "' . s["dest"] . '" -C "' . dir . '" 2> "' . this.errFile . '"')
                     this.SetState("extracting")
                     return
                 }

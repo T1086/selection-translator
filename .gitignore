@@ -10,6 +10,7 @@ llama/
 llama.new/
 models/
 downloads/
+dict_new/
 dict/ecdict.dat
 dict/ecdict.idx
 
@@ -19,6 +20,7 @@ SelfCheckReport.txt
 
 # Personal bookmarks and their backups
 bookmarks.json*
+history.json*
 
 # Build output and release packages
 *.exe

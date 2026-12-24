@@ -1,4 +1,5 @@
 #Include %A_LineFile%\..\I18n.ahk
+#Include %A_LineFile%\..\Dict.ahk
 ;=====================================================================
 ; Bookmark (favorites) data layer (#Include by Translator.ahk; UI is in BookmarkWin.ahk)
 ; Only the original text is favorited: clicking the star in the translation popup puts the original text into the default bookmark; each original text belongs to exactly one bookmark.
@@ -102,6 +103,40 @@ BmSave() {
     if FileExist(path)
         try FileCopy(path, path . ".bak", 1)
     FileMove(tmp, path, 1)
+}
+
+; One CSV field, always quoted. A leading = + - @ would be run as a formula by spreadsheet programs, so it is neutralised.
+BmCsvField(s) {
+    if RegExMatch(s, "^[=+\-@]")
+        s := "'" . s
+    return '"' . StrReplace(s, '"', '""') . '"'
+}
+
+; Writes all bookmarks as CSV (list, text, meaning, added); returns the number of bookmarks.
+; "meaning" is filled from the offline dictionary for words, and left empty for sentences or without the dictionary.
+BmExportCsv(path) {
+    global bm
+    local out := "list,text,meaning,added`r`n", n := 0
+    for l in bm["lists"] {
+        for it in l["items"] {
+            local meaning := "", text := DictCleanWord(it["text"])
+            if (IsWordLike(text) && (e := DictLookup(text)))
+                for ln in e["lines"]
+                    meaning .= (meaning = "" ? "" : "`n") . (ln["tag"] != "" ? ln["tag"] . " " : "") . ln["text"]
+            local added := ""
+            if (it["ts"] != "")
+                try added := FormatTime(it["ts"], "yyyy-MM-dd HH:mm")
+            out .= BmCsvField(BmDisplayName(l["name"])) . "," . BmCsvField(it["text"]) . ","
+                . BmCsvField(meaning) . "," . BmCsvField(added) . "`r`n"
+            n += 1
+        }
+    }
+    local f := FileOpen(path, "w", "UTF-8")      ; with BOM, so that Excel reads non-ASCII text correctly
+    if !f
+        throw Error(Tr("bm.err.write", path))
+    f.Write(out)
+    f.Close()
+    return n
 }
 
 BmFindList(name) {

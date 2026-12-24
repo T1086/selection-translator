@@ -38,7 +38,10 @@ flowchart LR
 
 ## 功能
 
-- 收藏 / 书签：翻译弹窗标题条上的星星（图钉左边）一点即收藏原文，星星变黄；托盘「书签…」打开书签窗口管理（详见下文「书签（收藏）」）
+- 收藏 / 书签：翻译弹窗标题条上的星星（图钉左边）一点即收藏原文，星星变黄；托盘「书签…」打开书签窗口管理（详见下文「书签（收藏）」）。不需要时可在「设置 → 常规」里隐藏（已收藏的内容保留）
+- 书签可导出为 CSV（设置 → 常规），单词会附带词典释义，可导入 Anki
+- 翻译历史（默认关闭）：只存在本机，保留条数可选，可搜索、清空
+- 开机自动启动（可选）：在系统的「启动」文件夹里放一个快捷方式
 - 输入翻译：空选区按热键（或托盘「输入翻译…」）弹出输入窗口，`Enter` 翻译、`Shift+Enter` 换行、`Esc` 关闭；自动判断方向（规则见下面的「方向自动判断」），结果贴在窗口正下方，点输入窗口不会关掉结果
 - 四种翻译引擎可选（见下表），单词与句子分别设置；弹窗标题条左侧显示本次所用引擎
 - **失败显示准确原因**：所选引擎失败时，弹窗直接显示具体原因（如模型文件缺失、Key 无效、区域不匹配、额度用完），便于排查。唯一的自动切换是可选的「**ECDICT 失败时**」：词库里查不到（或词库缺失）时改用你选的引擎（Hy-MT2 / Microsoft / DeepL），弹窗标题标注「自动切换」；默认「不切换」，其它引擎失败一律直接报错
@@ -57,7 +60,7 @@ flowchart LR
 
 | 引擎 | 用于 | 结果 | 需要 | 说明 |
 |---|---|---|---|---|
-| **ECDICT** | 单词（默认） | 多义 + 词性 + 音标 + 词形 | `dict\` 词库（Release 包已附带；从源码运行需自行生成，见「生成离线词库」） | 离线，<1ms，只能查单词/短语 |
+| **ECDICT** | 单词（默认） | 多义 + 词性 + 音标 + 词形 | 离线词库（可选下载：首次向导，或设置 → 词典） | 离线，<1ms，只能查单词/短语 |
 | **Hy-MT2** | 句子（默认）、单词 | 一个译文 | 自行下载 llama.cpp 推理程序和模型文件（见「Hy-MT2 本地模型」） | 本机运行，不联网，冷启动约 2 秒 |
 | **Microsoft**（实验性） | 单词、句子 | 单词：多义 + 词性；句子：译文 | Azure Translator Key（`secret_microsoft.txt`）+ 区域 | 在线，免费层每月 200 万字符 |
 | **DeepL** | 单词、句子 | 一个译文 | DeepL API Key（`secret.txt`） | 在线，免费版每月 50 万字符，有地区与注册限制（见下） |
@@ -89,7 +92,7 @@ flowchart LR
 2. 只用在线引擎：托盘 **设置… → Microsoft**，点「编辑 Key」粘贴密钥并填区域；或 **设置… → DeepL → 编辑 API Key**。两种 Key 都各自单独存放在程序目录的文本文件里，不在界面显示。
 3. 要用本地模型：按「Hy-MT2 本地模型」一节下载推理程序和模型。
 
-没有下载本地模型时，句子引擎不能选 Hy-MT2；请在设置里改用 Microsoft 或 DeepL，单词默认的 ECDICT 不需要任何 Key，也不需要联网。
+没有下载本地模型时，句子引擎不能选 Hy-MT2；请在设置里改用 Microsoft 或 DeepL，单词默认的 ECDICT 只需下载一次词库，不需要任何 Key。
 
 ## 使用
 
@@ -249,6 +252,8 @@ flowchart LR
 | `[Engine]` | `ecdict_fallback` | ECDICT 失败（词库里没有该词/词库缺失）时自动改用的引擎：`none`（默认，直接报错）/ `hy` / `microsoft` / `deepl`；设置 → 引擎 →「ECDICT 失败时」 |
 | `[Behavior]` | `show_copy_button` | `1` 显示复制按钮 / `0` 隐藏 |
 | `[Behavior]` | `copy_on_select` | `1` 在译文里划选后松开鼠标自动复制选中文字（会改写剪贴板）/ `0` 关闭，默认 `1` |
+| `[Behavior]` | `show_bookmarks` | `1` 显示书签功能（默认）/ `0` 隐藏弹窗星星和托盘菜单项 |
+| `[Behavior]` | `save_history`、`history_max` | `1` 把翻译存到 `history.jsonl`（默认 `0`），保留最近 `history_max` 条（默认 500） |
 | `[Behavior]` | `show_tray_tips` | `1` 显示系统通知气泡（启动、暂停/恢复、固定、引擎切换、保存/重载设置、翻译失败等）/ `0` 全部关闭，默认 `1` |
 | `[Behavior]` | `max_chars` | 超长文本截断上限（字符数），默认 `5000` |
 | `[Behavior]` | `network_timeout` | 在线引擎（Microsoft / DeepL）请求超时（毫秒），默认 `10000` |
@@ -267,9 +272,13 @@ flowchart LR
 
 > API Key 都不在 `config.ini`：DeepL Key 在 `secret.txt`，Microsoft Key 在 `secret_microsoft.txt`（各自只放 Key 本身）。
 
-## 生成离线词库
+## 离线词库
 
-词库来自开源项目 [ECDICT](https://github.com/skywind3000/ECDICT)（MIT 许可）。项目已附带生成好的 `dict\` 文件；如需重新生成（例如 ECDICT 更新）：
+**Release 包不附带词库**。首次向导会询问是否下载（约 18 MB，解压后约 53 MB），之后也可以在「设置 → 词典 → 管理词库…」里下载或删除。不装词库时，单词由其它引擎翻译。
+
+### 自己生成
+
+词库来自开源项目 [ECDICT](https://github.com/skywind3000/ECDICT)（MIT 许可）。如需自己生成（例如 ECDICT 更新）：
 
 1. 下载 [`ecdict.csv`](https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv)（约 63MB）。
 2. 运行（需要 Python 3）：
@@ -334,7 +343,7 @@ Settings.ahk     设置窗口 + config.ini 写回
 config.ini       配置文件（不含任何 Key）
 secret.txt       DeepL API Key（用户自行填写，不进 git）
 secret_microsoft.txt  Microsoft Translator Key（用户自行填写，不进 git；缺失时首次点「编辑 Key」自动创建）
-dict\            离线词库 ecdict.dat / ecdict.idx（tools\build_dict.py 生成，不进 git，Release 包附带）
+dict\            离线词库 ecdict.dat / ecdict.idx（tools\build_dict.py 生成，不进 git，应用内下载）
 llama\           llama.cpp 推理程序（用户自行下载，不进 git）
 models\          GGUF 模型文件（用户自行下载，不进 git）
 bookmarks.json   书签数据（个人数据，不进 git；自动生成）
@@ -351,7 +360,7 @@ LICENSE          本项目许可证（MIT）
 
 | 组件 | 许可证 | 如何获得 |
 |---|---|---|
-| ECDICT 词库（转换后的 `dict\`） | MIT | 随 Release 包分发 |
+| ECDICT 词库（转换后的 `dict\`） | MIT | 按需从本项目 GitHub Release 下载 |
 | Hy-MT2-1.8B（腾讯） | Apache 2.0 | 用户自行从 Hugging Face 下载，不随本项目分发 |
 | llama.cpp（含 CUDA 运行库） | MIT；CUDA 运行库遵循 NVIDIA CUDA EULA | 用户自行从 llama.cpp 官方下载，不随本项目分发 |
 | AutoHotkey v2 | GPLv2 | 源码运行需自行安装；Release 编译版内嵌其运行时，因此本项目源码一并公开 |
